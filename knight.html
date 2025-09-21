@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Racing + Memory Checkpoints (Fixed)</title>
+  <style>
+    body { margin:0; font-family:Arial; background:#111; color:#fff; text-align:center; }
+    #gameArea {
+      position: relative;
+      margin:20px auto;
+      width:300px; height:500px;
+      background:#333;
+      border:3px solid #fff;
+      overflow:hidden;
+    }
+    .car {
+      position:absolute;
+      width:50px; height:100px;
+      bottom:20px; left:125px;
+      background:red; border-radius:10px;
+    }
+    .checkpoint {
+      position:absolute;
+      width:100%; height:20px;
+      background:yellow;
+      top:-20px;
+    }
+    #memoryPopup {
+      display:none;
+      position:absolute;
+      top:0; left:0; right:0; bottom:0;
+      background:rgba(0,0,0,0.9);
+      color:#fff;
+      font-size:24px;
+      justify-content:center;
+      align-items:center;
+      flex-direction:column;
+      z-index:10;
+    }
+    .symbols { margin:10px; font-size:40px; }
+    .choices button {
+      margin:5px; padding:10px 20px;
+      font-size:24px; cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>🏁 Racing + Memory Checkpoints</h1>
+  <div id="score">Score: 0</div>
+  <div id="gameArea">
+    <div id="playerCar" class="car"></div>
+    <div id="memoryPopup">
+      <div>Remember this sequence:</div>
+      <div id="sequence" class="symbols"></div>
+      <div class="choices"></div>
+    </div>
+  </div>
+
+  <script>
+    const gameArea = document.getElementById("gameArea");
+    const playerCar = document.getElementById("playerCar");
+    const scoreDisplay = document.getElementById("score");
+    const popup = document.getElementById("memoryPopup");
+    const sequenceDiv = document.getElementById("sequence");
+    const choicesDiv = document.querySelector(".choices");
+
+    let score = 0;
+    let playerX = 125;
+    let speed = 2;
+    let keys = { ArrowLeft:false, ArrowRight:false };
+    let checkpointTimer = 0;
+    let gameRunning = true;
+
+    const symbols = ["🏎️","🚦","⛽","🛞","🏁"];
+    let currentSequence = [];
+    let playerAnswer = [];
+
+    document.addEventListener("keydown", e => { if(keys[e.key]!==undefined) keys[e.key]=true; });
+    document.addEventListener("keyup", e => { if(keys[e.key]!==undefined) keys[e.key]=false; });
+
+    function moveCar() {
+      if(keys.ArrowLeft && playerX>0) playerX -= 5;
+      if(keys.ArrowRight && playerX<250) playerX += 5;
+      playerCar.style.left = playerX+"px";
+    }
+
+    function createCheckpoint() {
+      const cp = document.createElement("div");
+      cp.classList.add("checkpoint");
+      cp.style.top = "-20px";
+      gameArea.appendChild(cp);
+      return cp;
+    }
+
+    function memoryChallenge() {
+      gameRunning = false;
+      popup.style.display="flex";
+      currentSequence = [];
+      for(let i=0;i<3;i++){
+        currentSequence.push(symbols[Math.floor(Math.random()*symbols.length)]);
+      }
+      sequenceDiv.textContent = currentSequence.join(" ");
+      setTimeout(()=> {
+        sequenceDiv.textContent="❓ ❓ ❓";
+        renderChoices();
+      },1500);
+    }
+
+    function renderChoices() {
+      choicesDiv.innerHTML="";
+      playerAnswer=[];
+      symbols.forEach(sym=>{
+        let btn=document.createElement("button");
+        btn.textContent=sym;
+        btn.onclick=()=>checkAnswer(sym);
+        choicesDiv.appendChild(btn);
+      });
+    }
+
+    function checkAnswer(sym){
+      playerAnswer.push(sym);
+      sequenceDiv.textContent = playerAnswer.join(" ");
+      if(playerAnswer.length===currentSequence.length){
+        if(playerAnswer.join("")===currentSequence.join("")){
+          score+=10; speed+=0.5;
+          alert("✅ Correct! Speed boost!");
+        } else {
+          score-=5; speed=1.5;
+          alert("❌ Wrong! Slowed down.");
+        }
+        popup.style.display="none";
+        gameRunning = true;
+      }
+      scoreDisplay.textContent="Score: "+score;
+    }
+
+    let checkpoints=[];
+    function gameLoop(){
+      if(gameRunning){
+        moveCar();
+        checkpointTimer++;
+        if(checkpointTimer>300){ // every few seconds
+          checkpoints.push(createCheckpoint());
+          checkpointTimer=0;
+        }
+
+        checkpoints.forEach((cp,i)=>{
+          cp.style.top=(parseInt(cp.style.top)+speed)+"px";
+          if(parseInt(cp.style.top)>500){
+            cp.remove(); checkpoints.splice(i,1);
+          }
+          const carRect=playerCar.getBoundingClientRect();
+          const cpRect=cp.getBoundingClientRect();
+          if(
+            carRect.left < cpRect.right &&
+            carRect.right > cpRect.left &&
+            carRect.top < cpRect.bottom &&
+            carRect.bottom > cpRect.top
+          ){
+            cp.remove(); checkpoints.splice(i,1);
+            memoryChallenge();
+          }
+        });
+      }
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>
